@@ -98,13 +98,19 @@ map_m6a <- function(m6a, annotated) {
 
 interval_features <- function(positions, intervals) {
   size <- vapply(intervals, function(x) if (length(x)) mean(width(x)) else NA_real_, numeric(1))
-  distance <- vapply(seq_along(positions), function(i) {
+  relative_position <- vapply(seq_along(positions), function(i) {
     x <- intervals[[i]]
-    hit <- which(start(x) <= positions[i] & positions[i] <= end(x))
-    if (length(hit)) positions[i] - start(x)[hit[1L]] else NA_integer_
-  }, integer(1))
-  data.frame(count = lengths(intervals), size = size, inside = as.integer(!is.na(distance)),
-             distance = distance, row.names = NULL)
+    hit <- which(start(x) <= positions[i] & positions[i] <= end(x))[1L]
+    if (is.na(hit)) return(NA_real_)
+    lower <- start(x)[hit]
+    span <- end(x)[hit] - lower
+    if (span == 0L) return(0)
+    (positions[i] - lower) / span
+  }, numeric(1))
+  inside <- !is.na(relative_position)
+  relative_position[!inside] <- 0
+  data.frame(count = lengths(intervals), size = size, inside = as.integer(inside),
+             relative_position = relative_position, row.names = NULL)
 }
 
 regulatory_features <- function(sites, data_dir) {
@@ -146,15 +152,15 @@ min_max <- function(x) {
 
 normalize_features <- function(x) {
   counts <- c("IRES_Count", "ORF_Count", "RBP_Num", "SplicingSite_Num")
-  continuous <- c("IRES_Length", "Dist_to_IRES", "ORF_Length", "Dist_to_ORF", "phastcons")
-  numeric_features <- c(counts, continuous)
-  binary <- setdiff(names(x), numeric_features)
+  continuous <- c("IRES_Length", "ORF_Length", "phastcons")
+  scaled <- c(counts, continuous)
+  relative <- c("Dist_to_IRES", "Dist_to_ORF")
+  binary <- setdiff(names(x), c(scaled, relative))
+  stopifnot(all(vapply(x[relative], function(v) all(is.finite(v) & v >= 0 & v <= 1), logical(1))))
   stopifnot(all(vapply(x[binary], function(v) all(v %in% c(0L, 1L)), logical(1))))
   x$IRES_Length[x$IRES_Count == 0L] <- 0
   x$ORF_Length[x$ORF_Count == 0L] <- 0
-  x$Dist_to_IRES[x$m6a_in_IRES == 0L] <- 0
-  x$Dist_to_ORF[x$m6a_in_ORF == 0L] <- 0
-  x[numeric_features] <- lapply(x[numeric_features], min_max)
+  x[scaled] <- lapply(x[scaled], min_max)
   x
 }
 
@@ -165,8 +171,8 @@ extract_features <- function(m6a, annotated, data_dir, normalize = TRUE) {
   orf <- interval_features(start(m6a), host$ORF)
   ires <- interval_features(start(m6a), host$IRES)
   x <- data.frame(IRES = as.integer(ires$count > 0L), IRES_Count = ires$count,
-                  IRES_Length = ires$size, m6a_in_IRES = ires$inside, Dist_to_IRES = ires$distance,
-                  ORF_Count = orf$count, ORF_Length = orf$size, Dist_to_ORF = orf$distance,
+                  IRES_Length = ires$size, m6a_in_IRES = ires$inside, Dist_to_IRES = ires$relative_position,
+                  ORF_Count = orf$count, ORF_Length = orf$size, Dist_to_ORF = orf$relative_position,
                   m6a_in_ORF = orf$inside, regulatory_features(m6a, data_dir))
   columns <- c("IRES", "IRES_Count", "IRES_Length", "m6a_in_IRES", "Dist_to_IRES",
                "ORF_Count", "ORF_Length", "Dist_to_ORF", "HNRNPC", "YTHDC1",
