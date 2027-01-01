@@ -113,11 +113,11 @@ raw
 
 ## Train and evaluate in Python
 
-The [model](Model_training_and_evaluation/python/tciem6a.py) processes a 41-nt window centered on each site through parallel linear and convolutional branches. It combines both representations with 24 topological features and a binary ORF presence indicator. A four-head Transformer encoder, a two-layer BiGRU and a two-layer BiLSTM process the combined sequence. The classifier scores the central nucleotide.
+The model processes a 41-nt window centered on each site through parallel linear and convolutional branches. It combines both representations with 24 topological features and a binary ORF presence indicator. A four-head Transformer encoder, a two-layer BiGRU and a two-layer BiLSTM process the combined sequence. The classifier scores the central nucleotide.
 
 ### Run the model
 
-With the [Python environment](#python-dependencies) active, choose a new output directory for training. Use the same directory, software environment and device for evaluation. The plotting script reads the saved results.
+With the Python environment active, choose a new output directory for training. Use the same directory, software environment and device for evaluation. The plotting script reads the saved results.
 
 ```bash
 python Model_training_and_evaluation/python/train_tciem6a.py --run runs/random
@@ -125,7 +125,7 @@ python Model_training_and_evaluation/python/evaluate_tciem6a.py --run runs/rando
 python Model_training_and_evaluation/python/plot_performance.py --run runs/random
 ```
 
-The [data loader](Model_training_and_evaluation/python/prepare_data.py) assigns all data to training (64%), validation (16%) and testing (20%), stratified by class.
+The data loader assigns all data to training (64%), validation (16%) and testing (20%), stratified by class.
 
 Five training seeds (42–46) share this split. Each run retains the checkpoint with the highest validation AUROC. Evaluation starts after all five checkpoints have been selected. For a quick installation check, add `--max-epochs 1` to the training command.
 
